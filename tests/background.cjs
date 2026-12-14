@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const {readFileSync} = require('node:fs');
 let listener, requests=[];
-const local={server:'https://subscriptions.example.test',token:'session-secret'}, session={};
+const local={server:'https://sarkhatti.talebidir.shop',token:'session-secret'}, session={};
 function storage(values) {return {get:async keys=>Object.fromEntries((typeof keys==='string'?[keys]:keys).map(key=>[key,values[key]])),set:async items=>Object.assign(values,items),remove:async keys=>{for(const key of typeof keys==='string'?[keys]:keys)delete values[key];},setAccessLevel:async()=>{}};}
 const chrome={runtime:{id:'test-id',getURL:path=>'chrome-extension://test-id/'+path,onMessage:{addListener:fn=>listener=fn},onInstalled:{addListener(){}},onStartup:{addListener(){}},openOptionsPage:async()=>{}},storage:{local:storage(local),session:storage(session)},permissions:{contains:async()=>true},tabs:{onRemoved:{addListener(){}}},action:{onClicked:{addListener(){}}}};
 vm.runInNewContext(readFileSync(`${__dirname}/../extension/background.js`,'utf8'),{chrome,URL,AbortSignal,crypto:require('node:crypto').webcrypto,fetch:async(url,options)=>{requests.push({url,body:JSON.parse(options.body)});return {ok:true,json:async()=>({lease:'lease-secret',expires:123,token:'new-session'})};}});
@@ -26,5 +26,12 @@ const send=(message,sender)=>new Promise(resolve=>listener(message,sender,resolv
   assert.equal((await send({type:'login',server:'https://server.example/path',email:'a',password:'b'},options)).ok,false);
   assert.equal((await send({type:'login',server:'https://user:pass@server.example/',email:'a',password:'b'},options)).ok,false);
   assert.equal((await send({type:'getSettings'},options)).data.token,undefined);
+  assert.ok(requests.every(item=>item.url.startsWith('https://sarkhatti.talebidir.shop/api/')));
+  local.server='http://127.0.0.1:8787';local.token='old-local-token';local.email='old@example.test';
+  const migrated=await send({type:'getSettings'},options);
+  assert.equal(migrated.data.server,'https://sarkhatti.talebidir.shop');
+  assert.equal(local.token,undefined);
+  assert.equal(local.email,undefined);
+  assert.equal(migrated.data.token,undefined);
   console.log('Passed: sender boundaries, lease/tab ownership, server URL validation, no token disclosure.');
 })().catch(error=>{console.error(error);process.exitCode=1;});

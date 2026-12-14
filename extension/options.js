@@ -17,16 +17,8 @@ function show(data) {
 }
 $('auth').onsubmit=event=>{
   event.preventDefault();
-  // Permission request stays directly inside the user's submit gesture.
-  let url;
-  try {
-    url=new URL($('server').value);
-    if((url.protocol!=='https:' && !(url.protocol==='http:' && ['localhost','127.0.0.1'].includes(url.hostname))) || url.username || url.password || url.pathname!=='/' || url.search || url.hash) throw Error();
-  }catch{$('status').textContent='آدرس ریشهٔ HTTPS معتبر لازم است؛ برای تست، http://127.0.0.1:8787 مجاز است.';return;}
-  const permission=chrome.permissions.request({origins:[url.protocol+'//'+url.hostname+'/*']});
   execute(async()=>{
-    if(!await permission)throw Error('دسترسی به سرور تأیید نشد.');
-    const data=await send({type:event.submitter.value,server:url.origin,email:$('email').value,password:$('password').value});$('password').value='';show(data);
+    const data=await send({type:event.submitter.value,email:$('email').value,password:$('password').value});$('password').value='';show(data);
   });
 };
 $('refresh').onclick=()=>execute(async()=>show(await send({type:'status'})));

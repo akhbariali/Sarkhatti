@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Sarkhatti",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "Timed buy-button clicks with configurable count, interval, dry run and local timing report.",
   "content_scripts": [
     {
@@ -16,11 +16,6 @@
   ],
   "permissions": [
     "storage"
-  ],
-  "optional_host_permissions": [
-    "https://*/*",
-    "http://localhost/*",
-    "http://127.0.0.1/*"
   ],
   "background": {
     "service_worker": "background.js"
@@ -39,5 +34,9 @@
         "https://d.easytrader.ir/*"
       ]
     }
-  ]
+  ],
+  "host_permissions": [
+    "https://sarkhatti.talebidir.shop/*"
+  ],
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA7j32kGfN/vJARVbIwv9LAh+IIV6xepbaepVAMykBBd/uIjQnz6UCXHhsdR6D78NeFgQYokeb8hvCJmozuN/EiJS49fB6ES2lTisXAyrZDvM0jVesbNd5RcjzGl3iwvM0TVq1kWpPRAljUqrr4YnY3L+ndw4Fxkis7NMi+2GzIeiXxJjrddu8XuGfepAW0gL4Uu10iCgCYri6wlzlc8AwVOruX4RpEqfpapaX0ZO1CjyEwxjBuNGGN69VIoT9Qb8euqZgGwxTtBVhGNKc6T9zC0Hv10Vk+A54FSUhO0TPqCYsw8zS+YE7HZF6mIRglq+Jjndc5rj2NjPrEOBDKHZNDwIDAQAB"
 }
