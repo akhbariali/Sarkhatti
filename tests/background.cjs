@@ -1,0 +1,30 @@
+const assert = require('node:assert/strict');
+const vm = require('node:vm');
+const {readFileSync} = require('node:fs');
+let listener, requests=[];
+const local={server:'https://subscriptions.example.test',token:'session-secret'}, session={};
+function storage(values) {return {get:async keys=>Object.fromEntries((typeof keys==='string'?[keys]:keys).map(key=>[key,values[key]])),set:async items=>Object.assign(values,items),remove:async keys=>{for(const key of typeof keys==='string'?[keys]:keys)delete values[key];},setAccessLevel:async()=>{}};}
+const chrome={runtime:{id:'test-id',getURL:path=>'chrome-extension://test-id/'+path,onMessage:{addListener:fn=>listener=fn},onInstalled:{addListener(){}},onStartup:{addListener(){}},openOptionsPage:async()=>{}},storage:{local:storage(local),session:storage(session)},permissions:{contains:async()=>true},tabs:{onRemoved:{addListener(){}}},action:{onClicked:{addListener(){}}}};
+vm.runInNewContext(readFileSync(`${__dirname}/../extension/background.js`,'utf8'),{chrome,URL,AbortSignal,crypto:require('node:crypto').webcrypto,fetch:async(url,options)=>{requests.push({url,body:JSON.parse(options.body)});return {ok:true,json:async()=>({lease:'lease-secret',expires:123,token:'new-session'})};}});
+const content={id:'test-id',frameId:0,url:'https://d.easytrader.ir/',tab:{id:42}};
+const options={id:'test-id',url:'chrome-extension://test-id/options.html'};
+const send=(message,sender)=>new Promise(resolve=>listener(message,sender,resolve));
+(async()=>{
+  assert.equal((await send({type:'getSettings'},content)).ok,false);
+  assert.equal((await send({type:'login',server:'https://attacker.test',email:'x',password:'x'},content)).ok,false);
+  assert.equal(requests.length,0);
+  assert.equal((await send({type:'authorize',until:123}, {...content,url:'https://attacker.test/'})).ok,false);
+  assert.equal((await send({type:'authorize',until:123}, {...content,frameId:1})).ok,false);
+  assert.equal((await send({type:'authorize',until:123},content)).ok,true);
+  assert.equal(session['lease:42'].lease,'lease-secret');
+  assert.equal((await send({type:'release'}, {...content,tab:{id:43}})).ok,true);
+  assert.equal(requests.length,1);
+  assert.equal((await send({type:'release'},content)).ok,true);
+  assert.equal(session['lease:42'],undefined);
+  assert.equal(requests[1].body.lease,'lease-secret');
+  assert.equal((await send({type:'login',server:'http://public.example',email:'a',password:'b'},options)).ok,false);
+  assert.equal((await send({type:'login',server:'https://server.example/path',email:'a',password:'b'},options)).ok,false);
+  assert.equal((await send({type:'login',server:'https://user:pass@server.example/',email:'a',password:'b'},options)).ok,false);
+  assert.equal((await send({type:'getSettings'},options)).data.token,undefined);
+  console.log('Passed: sender boundaries, lease/tab ownership, server URL validation, no token disclosure.');
+})().catch(error=>{console.error(error);process.exitCode=1;});

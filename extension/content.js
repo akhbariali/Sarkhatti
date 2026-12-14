@@ -4,10 +4,11 @@
   const root = host.attachShadow({ mode: 'closed' });
   root.innerHTML = `
     <style>
-      section{direction:rtl;background:#172333;color:#fff;padding:16px;border:1px solid #7691ac;border-radius:12px;width:280px;font:13px/1.8 Tahoma,sans-serif;box-shadow:0 4px 24px #0005}
+      section{direction:rtl;background:#172333;color:#fff;padding:16px;border:1px solid #7691ac;border-radius:12px;width:280px;max-height:80vh;overflow:auto;font:13px/1.8 Tahoma,sans-serif;box-shadow:0 4px 24px #0005}
       label{display:block;margin:8px 0}input,button{font:inherit}input[type=time]{width:160px;direction:ltr}button{padding:5px 12px;cursor:pointer;margin:4px}output{display:block;white-space:pre-wrap;overflow-wrap:anywhere}small{display:block;color:#ced9e5}
     </style>
     <section><strong>کلیک زمان‌بندی‌شدهٔ ایزی‌تریدر</strong>
+      <button id="account">حساب و اشتراک</button>
       <small>زمان تهران؛ وابسته به ساعت دستگاه. صفحه باز و دستگاه بیدار بماند.</small>
       <label>زمان: <input id="time" type="time" step="0.001" value="08:45:00.000"></label>
       <label>تعداد کلیک: <input id="count" type="number" min="1" max="10" step="1" value="1"></label>
@@ -19,10 +20,20 @@
     </section>`;
   document.documentElement.append(host);
   const $ = id => root.getElementById(id);
-  let timer, armed = false, log = [];
+  let timer, armed = false, checking = false, licensed = false, generation = 0, log = [];
+  async function license(message) {
+    const reply = await chrome.runtime.sendMessage(message);
+    if (!reply?.ok) throw Error(reply?.error || 'ارتباط با سرویس اشتراک برقرار نشد.');
+  }
+  function release() {
+    if (licensed) { licensed = false; license({type:'release'}).catch(() => {}); }
+  }
+  $('account').onclick = () => license({type:'openSettings'}).catch(error => stop(error.message));
   function stop(message) {
+    generation++;
     clearTimeout(timer);
     armed = false;
+    release();
     for (const id of ['time', 'count', 'interval', 'dry', 'arm']) $(id).disabled = false;
     $('stop').disabled = true;
     $('status').textContent = [message, ...log].join('\n');
@@ -43,8 +54,8 @@
     if (armed && document.hidden) stop('لغو شد: صفحه به پس‌زمینه رفت.');
   });
   window.addEventListener('pagehide', () => stop('لغو شد: خروج از صفحه.'));
-  $('arm').onclick = () => {
-    if (armed) return;
+  $('arm').onclick = async () => {
+    if (armed || checking) return;
     log = [];
     try {
       if (document.hidden) throw Error('صفحه باید در پیش‌زمینه باشد.');
@@ -59,6 +70,19 @@
       const count = Number($('count').value), interval = Number($('interval').value);
       if (!Number.isInteger(count) || count < 1 || count > 10) throw Error('تعداد کلیک باید عدد صحیح از ۱ تا ۱۰ باشد.');
       if (!Number.isInteger(interval) || interval < 100 || interval > 60000) throw Error('فاصله باید عدد صحیح از ۱۰۰ تا ۶۰۰۰۰ میلی‌ثانیه باشد.');
+      if (!dry) {
+        const attempt = ++generation;
+        checking = true;
+        for (const id of ['time', 'count', 'interval', 'dry', 'arm']) $(id).disabled = true;
+        $('stop').disabled = false;
+        $('status').textContent = 'در حال بررسی اشتراک؛ هنوز اجرا فعال نشده است…';
+        try {
+          await license({type:'authorize', until:(target + (count - 1) * interval + 10000) / 1000});
+          licensed = true;
+        } finally { checking = false; }
+        if (attempt !== generation) { release(); return; }
+        if (document.hidden || Date.now() >= target) throw Error('پس از بررسی اشتراک، زمان گذشته یا صفحه پنهان شده؛ دوباره فعال کن.');
+      }
       let completed = 0, nextTarget = target, previous;
       armed = true;
       for (const id of ['time', 'count', 'interval', 'dry', 'arm']) $(id).disabled = true;
