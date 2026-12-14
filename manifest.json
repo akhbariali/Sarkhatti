@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "EasyTrader Timed Click",
+  "version": "0.2.0",
+  "description": "Timed buy-button clicks with configurable count, interval, dry run and local timing report.",
+  "content_scripts": [{
+    "matches": ["https://d.easytrader.ir/*"],
+    "js": ["content.js"],
+    "run_at": "document_idle"
+  }]
+}
