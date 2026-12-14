@@ -1,5 +1,6 @@
 """Small subscription service. Run behind HTTPS; never receives brokerage data."""
 from contextlib import contextmanager
+import ipaddress
 import hashlib
 import hmac
 import json
@@ -221,7 +222,10 @@ class Handler(BaseHTTPRequestHandler):
             body = json.loads(self.rfile.read(size))
             require(isinstance(body, dict), 400, 'JSON object required')
             token = self.headers.get('Authorization', '').removeprefix('Bearer ')
-            result = api(self.path, body, token, self.client_address[0])
+            ip = self.client_address[0]
+            if os.environ.get('SARKHATTI_TRUST_PROXY') == '1' and ip in ('127.0.0.1', '::1'):
+                ip = str(ipaddress.ip_address(self.headers.get('X-Real-IP', ip)))
+            result = api(self.path, body, token, ip)
             self.reply(200, result, origin)
         except ApiError as error:
             self.reply(error.status, dict(error=error.message), origin)
