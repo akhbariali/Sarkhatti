@@ -14,10 +14,11 @@ async function run({dry = true, change = false, late = 0, hidden = false, count 
     createElement:()=>({style:{},attachShadow:()=>({getElementById:id=>fields[id],set innerHTML(value){}})}),
     querySelectorAll:()=>[button],getElementById:id=>inputs[id],addEventListener(){}};
   class Clock extends Date {static now(){return now;}}
-  vm.runInNewContext(source,{document,window:{addEventListener(){}},location:{href:'https://d.easytrader.ir/'},Date:Clock,Intl,chrome:{runtime:{sendMessage:async(message)=>{if(message.type==='authorize' && cancelDuringAuth) fields.stop.onclick();return {ok:licenseOk,error:'اشتراک فعال نیست'};}}},setTimeout:(fn,delay)=>{next={fn,delay};return 1;},clearTimeout(){next=null;}});
+  vm.runInNewContext(source,{document,window:{addEventListener(){}},location:{href:'https://d.easytrader.ir/'},Date:Clock,Intl,chrome:{runtime:{getURL:path=>'chrome-extension://test/'+path,sendMessage:async(message)=>{if(message.type==='authorize' && cancelDuringAuth) fields.stop.onclick();return {ok:licenseOk,error:'اشتراک فعال نیست'};}}},setTimeout:(fn,delay)=>{next={fn,delay};return 1;},clearTimeout(){next=null;}});
   await fields.arm.onclick();
+  if(fields.status.textContent?.includes('محدودهٔ')) {assert.equal(clicks.length,0);assert.equal(next,null);return fields.status.textContent;}
   if(!dry && (!licenseOk || cancelDuringAuth)) {assert.equal(clicks.length,0);assert.equal(next,null);return fields.status.textContent;}
-  if(count < 1 || count > 10 || !Number.isInteger(count) || interval < 100 || !Number.isInteger(interval)) {
+  if(count < 1 || !Number.isSafeInteger(count) || interval < 1 || !Number.isSafeInteger(interval)) {
     assert.equal(clicks.length,0); assert.equal(next,null); return fields.status.textContent;
   }
   assert.equal(fields.arm.disabled,true);
@@ -26,7 +27,7 @@ async function run({dry = true, change = false, late = 0, hidden = false, count 
   now += 1000 + late;
   let first = true, iterations = 0;
   while(next) {
-    assert.ok(++iterations < 2000, 'timer did not finish');
+    assert.ok(++iterations < 10000, 'timer did not finish');
     const task = next; next=null;
     if(!first) now += task.delay;
     first=false;
@@ -54,7 +55,18 @@ assert.match(await run({dry:false,count:10,changeAfter:2}), /تغییر کرد/)
 assert.match(await run({dry:false,licenseOk:false}), /اشتراک فعال نیست/);
 assert.match(await run({dry:false,cancelDuringAuth:true}), /متوقف شد/);
 assert.match(await run({count:0}), /تعداد کلیک/);
-assert.match(await run({interval:99}), /فاصله باید/);
+assert.match(await run({interval:0}), /فاصله باید/);
+assert.match(await run({interval:-1}), /فاصله باید/);
+assert.match(await run({interval:0.5}), /فاصله باید/);
+assert.match(await run({count:-1}), /تعداد کلیک/);
+assert.match(await run({count:1.5}), /تعداد کلیک/);
+assert.match(await run({count:Infinity}), /تعداد کلیک/);
+assert.match(await run({dry:false,count:25,interval:1}), /25 کلیک انجام شد/);
+assert.match(await run({count:2,interval:65000}), /2\/2/);
+const largeLog = await run({count:250,interval:1});
+assert.match(largeLog, /51\/250:/);
+assert.doesNotMatch(largeLog, /^1\/250:/m);
+assert.match(await run({count:Number.MAX_SAFE_INTEGER,interval:Number.MAX_SAFE_INTEGER}), /محدودهٔ/);
 console.log('Passed: dry runs, one/ten clicks, intervals, stop during repeats, changed form, late timer, hidden tab, validation.');
 
 })().catch(error=>{console.error(error);process.exitCode=1;});

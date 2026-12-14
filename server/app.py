@@ -150,8 +150,8 @@ def api(path, body, token, ip):
         if path == '/api/authorize':
             require(not user['suspended'] and user['expires'] > now, 403, 'اشتراک فعال نیست؛ برای تمدید با پشتیبانی تماس بگیر.')
             until = body.get('until')
-            require(type(until) in (int, float) and now < until <= now + 86400, 400, 'زمان اجرای نامعتبر است.')
-            require(until <= min(user['expires'], now + SESSION_SECONDS), 403, 'اشتراک تا پایان این اجرا اعتبار ندارد.')
+            require(type(until) in (int, float) and now < until, 400, 'زمان اجرای نامعتبر است.')
+            require(until <= user['expires'], 403, 'اشتراک تا پایان این اجرا اعتبار ندارد.')
             lease = db.execute('SELECT * FROM leases WHERE user_id=?', (user['id'],)).fetchone()
             require(not lease or lease['expires'] <= now, 409, 'یک اجرای دیگر فعال است؛ آن را متوقف کن یا تا پایان آن صبر کن.')
             lease_token = secrets.token_urlsafe(24)
@@ -196,13 +196,13 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_GET(self):
-        files = {'/': 'portal.html', '/admin': 'admin.html', '/portal.js': 'portal.js', '/style.css': 'style.css'}
+        files = {'/': 'portal.html', '/admin': 'admin.html', '/portal.js': 'portal.js', '/style.css': 'style.css', '/fonts/Vazirmatn-Regular.woff2': '../extension/fonts/Vazirmatn-Regular.woff2'}
         name = files.get(self.path)
         if not name:
             return self.reply(404, dict(error='Not found'))
-        data = Path(__file__).with_name(name).read_bytes()
+        data = (Path(__file__).parent / name).read_bytes()
         self.send_response(200)
-        self.send_header('Content-Type', {'html':'text/html; charset=utf-8', 'js':'text/javascript; charset=utf-8', 'css':'text/css'}[name.split('.')[-1]])
+        self.send_header('Content-Type', {'html':'text/html; charset=utf-8', 'js':'text/javascript; charset=utf-8', 'css':'text/css', 'woff2':'font/woff2'}[name.split('.')[-1]])
         self.send_header('Content-Security-Policy', "default-src 'self'; frame-ancestors 'none'; base-uri 'none'")
         self.send_header('X-Content-Type-Options', 'nosniff')
         self.send_header('Cache-Control', 'no-store')

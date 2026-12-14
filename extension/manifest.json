@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Sarkhatti",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Timed buy-button clicks with configurable count, interval, dry run and local timing report.",
   "content_scripts": [
     {
@@ -29,5 +29,15 @@
   "action": {
     "default_title": "حساب سرخطی"
   },
-  "minimum_chrome_version": "116"
+  "minimum_chrome_version": "116",
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "fonts/Vazirmatn-Regular.woff2"
+      ],
+      "matches": [
+        "https://d.easytrader.ir/*"
+      ]
+    }
+  ]
 }

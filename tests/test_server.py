@@ -60,6 +60,8 @@ class SubscriptionTests(unittest.TestCase):
 
     def test_lease_concurrency_and_release_ownership(self):
         self.grant()
+        long_lease = self.call('/api/authorize', dict(until=time.time()+90000))
+        self.call('/api/release', dict(lease=long_lease['lease']))
         body = dict(until=time.time() + 60)
         with concurrent.futures.ThreadPoolExecutor(2) as pool:
             futures = [pool.submit(self.call, '/api/authorize', body) for _ in range(2)]
@@ -80,7 +82,7 @@ class SubscriptionTests(unittest.TestCase):
         with self.assertRaises(app.ApiError):
             self.call('/api/authorize', dict(until=time.time() + 60))
         self.grant()
-        for until in (True, 'tomorrow', float('nan'), time.time()-1, time.time()+90000):
+        for until in (True, 'tomorrow', float('nan'), time.time()-1):
             with self.assertRaises(app.ApiError):
                 self.call('/api/authorize', dict(until=until))
         self.call('/api/admin/suspend', dict(email='user@example.test', suspended=True), app.ADMIN_KEY)
@@ -107,7 +109,7 @@ class SubscriptionTests(unittest.TestCase):
         thread.start()
         url = f'http://127.0.0.1:{server.server_port}'
         try:
-            for path in ('/', '/admin', '/portal.js', '/style.css'):
+            for path in ('/', '/admin', '/portal.js', '/style.css', '/fonts/Vazirmatn-Regular.woff2'):
                 with urllib.request.urlopen(url+path) as response:
                     self.assertEqual(response.status, 200)
                     self.assertIn("frame-ancestors 'none'", response.headers['Content-Security-Policy'])
